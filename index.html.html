@@ -1,0 +1,1407 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>StudioDrop — Local Video Uploader & Player</title>
+  <style>
+    /* ==========================================================================
+       CSS Custom Properties & Reset (Dark Studio Aesthetic)
+       ========================================================================== */
+    :root {
+      --bg-base: #0a0a0c;
+      --bg-surface: #121216;
+      --bg-elevated: #1a1a20;
+      --bg-hover: #24242c;
+      --border-subtle: rgba(255, 255, 255, 0.08);
+      --border-strong: rgba(255, 255, 255, 0.16);
+      --text-primary: #f4f4f6;
+      --text-secondary: #9ca3af;
+      --text-muted: #6b7280;
+      --accent: #3b82f6;
+      --accent-hover: #2563eb;
+      --accent-glow: rgba(59, 130, 246, 0.28);
+      --danger: #ef4444;
+      --success: #10b981;
+      --radius-sm: 6px;
+      --radius-md: 12px;
+      --radius-lg: 18px;
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --transition: 180ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      min-height: 100%;
+      background-color: var(--bg-base);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      -webkit-font-smoothing: antialiased;
+      line-height: 1.5;
+      overflow-x: hidden;
+    }
+
+    /* ==========================================================================
+       Layout Shell
+       ========================================================================== */
+    .app-container {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 1.5rem 1.25rem 3rem;
+      display: flex;
+      flex-direction: column;
+      gap: 1.5rem;
+    }
+
+    /* Header */
+    .app-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 1rem;
+      padding-bottom: 1rem;
+      border-bottom: 1px solid var(--border-subtle);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+    }
+
+    .brand-badge {
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, var(--accent), #6366f1);
+      display: grid;
+      place-items: center;
+      box-shadow: 0 4px 16px var(--accent-glow);
+    }
+
+    .brand-title {
+      font-size: 1.15rem;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+    }
+
+    .brand-subtitle {
+      font-size: 0.8rem;
+      color: var(--text-secondary);
+    }
+
+    .privacy-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+      font-size: 0.78rem;
+      color: var(--text-secondary);
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      padding: 0.4rem 0.8rem;
+      border-radius: 999px;
+    }
+
+    .privacy-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--success);
+      box-shadow: 0 0 8px var(--success);
+    }
+
+    /* ==========================================================================
+       Dropzone State
+       ========================================================================== */
+    .dropzone {
+      position: relative;
+      background: var(--bg-surface);
+      border: 1.5px dashed var(--border-strong);
+      border-radius: var(--radius-lg);
+      padding: 4.5rem 1.5rem;
+      text-align: center;
+      cursor: pointer;
+      transition: all var(--transition);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 1.1rem;
+      min-height: 380px;
+    }
+
+    .dropzone:hover,
+    .dropzone.drag-active {
+      border-color: var(--accent);
+      background: rgba(59, 130, 246, 0.05);
+      box-shadow: 0 0 0 4px var(--accent-glow);
+    }
+
+    .dropzone-icon {
+      width: 64px;
+      height: 64px;
+      border-radius: 16px;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border-subtle);
+      display: grid;
+      place-items: center;
+      color: var(--accent);
+      transition: transform var(--transition);
+    }
+
+    .dropzone:hover .dropzone-icon,
+    .dropzone.drag-active .dropzone-icon {
+      transform: translateY(-4px) scale(1.04);
+    }
+
+    .dropzone h2 {
+      font-size: 1.35rem;
+      font-weight: 600;
+      letter-spacing: -0.015em;
+    }
+
+    .dropzone p {
+      color: var(--text-secondary);
+      font-size: 0.92rem;
+      max-width: 440px;
+    }
+
+    .btn-primary {
+      margin-top: 0.4rem;
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      padding: 0.72rem 1.4rem;
+      border-radius: var(--radius-sm);
+      font-size: 0.9rem;
+      font-weight: 500;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      transition: background var(--transition), transform var(--transition);
+    }
+
+    .btn-primary:hover {
+      background: var(--accent-hover);
+    }
+
+    .btn-primary:active {
+      transform: scale(0.98);
+    }
+
+    .format-tags {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 0.4rem;
+      margin-top: 0.5rem;
+    }
+
+    .format-tag {
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      color: var(--text-muted);
+      background: var(--bg-elevated);
+      padding: 0.2rem 0.55rem;
+      border-radius: 4px;
+      border: 1px solid var(--border-subtle);
+    }
+
+    /* ==========================================================================
+       Player Workspace (Active when a video is loaded)
+       ========================================================================== */
+    .workspace {
+      display: none;
+      flex-direction: column;
+      gap: 1.25rem;
+    }
+
+    .workspace.active {
+      display: flex;
+    }
+
+    /* Top Action Bar above Video */
+    .file-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+      background: var(--bg-surface);
+      padding: 0.75rem 1rem;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border-subtle);
+    }
+
+    .file-title-group {
+      display: flex;
+      align-items: center;
+      gap: 0.65rem;
+      min-width: 0;
+      flex: 1;
+    }
+
+    .file-name {
+      font-weight: 500;
+      font-size: 0.95rem;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .toolbar-actions {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    .btn-secondary {
+      background: var(--bg-elevated);
+      color: var(--text-primary);
+      border: 1px solid var(--border-subtle);
+      padding: 0.5rem 0.85rem;
+      border-radius: var(--radius-sm);
+      font-size: 0.84rem;
+      font-weight: 500;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+      transition: all var(--transition);
+    }
+
+    .btn-secondary:hover {
+      background: var(--bg-hover);
+      border-color: var(--border-strong);
+    }
+
+    .btn-danger:hover {
+      border-color: rgba(239, 68, 68, 0.5);
+      color: #fca5a5;
+    }
+
+    /* Video Stage & Custom Controls */
+    .player-stage {
+      position: relative;
+      width: 100%;
+      background: #000;
+      border-radius: var(--radius-lg);
+      overflow: hidden;
+      border: 1px solid var(--border-subtle);
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.65);
+      user-select: none;
+    }
+
+    .video-element {
+      display: block;
+      width: 100%;
+      max-height: 72vh;
+      object-fit: contain;
+      cursor: pointer;
+    }
+
+    /* Center Play/Pause Flash Indicator */
+    .center-indicator {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%) scale(0.85);
+      width: 68px;
+      height: 68px;
+      border-radius: 50%;
+      background: rgba(15, 15, 20, 0.72);
+      backdrop-filter: blur(8px);
+      display: grid;
+      place-items: center;
+      color: #fff;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 220ms ease, transform 220ms ease;
+    }
+
+    .center-indicator.show {
+      opacity: 1;
+      transform: translate(-50%, -50%) scale(1);
+    }
+
+    /* Custom Bottom Controls Overlay */
+    .controls-overlay {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: linear-gradient(to top, rgba(0, 0, 0, 0.9) 0%, rgba(0, 0, 0, 0.55) 65%, transparent 100%);
+      padding: 2rem 1.1rem 0.9rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.65rem;
+      transition: opacity 240ms ease;
+    }
+
+    .player-stage.controls-hidden .controls-overlay {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    /* Timeline Scrubber */
+    .scrubber-container {
+      position: relative;
+      width: 100%;
+      height: 16px;
+      display: flex;
+      align-items: center;
+      cursor: pointer;
+    }
+
+    .scrubber-track {
+      position: relative;
+      width: 100%;
+      height: 5px;
+      background: rgba(255, 255, 255, 0.22);
+      border-radius: 999px;
+      overflow: hidden;
+      transition: height 120ms ease;
+    }
+
+    .scrubber-container:hover .scrubber-track {
+      height: 7px;
+    }
+
+    .scrubber-fill {
+      height: 100%;
+      width: 0%;
+      background: var(--accent);
+      border-radius: 999px;
+    }
+
+    .scrubber-thumb {
+      position: absolute;
+      left: 0%;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: #fff;
+      transform: translateX(-50%) scale(0);
+      box-shadow: 0 0 8px rgba(0, 0, 0, 0.6);
+      transition: transform 120ms ease;
+      pointer-events: none;
+    }
+
+    .scrubber-container:hover .scrubber-thumb,
+    .scrubber-container.dragging .scrubber-thumb {
+      transform: translateX(-50%) scale(1);
+    }
+
+    .hover-time-tooltip {
+      position: absolute;
+      bottom: 22px;
+      transform: translateX(-50%);
+      background: rgba(15, 15, 20, 0.92);
+      color: #fff;
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      padding: 0.2rem 0.45rem;
+      border-radius: 4px;
+      border: 1px solid var(--border-subtle);
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 100ms ease;
+    }
+
+    .scrubber-container:hover .hover-time-tooltip {
+      opacity: 1;
+    }
+
+    /* Controls Button Row */
+    .controls-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      flex-wrap: wrap;
+    }
+
+    .controls-left,
+    .controls-right {
+      display: flex;
+      align-items: center;
+      gap: 0.35rem;
+    }
+
+    .ctrl-btn {
+      background: transparent;
+      border: none;
+      color: var(--text-primary);
+      min-width: 36px;
+      height: 36px;
+      padding: 0 0.5rem;
+      border-radius: var(--radius-sm);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.35rem;
+      cursor: pointer;
+      font-size: 0.82rem;
+      font-weight: 500;
+      transition: background var(--transition), color var(--transition);
+    }
+
+    .ctrl-btn:hover {
+      background: rgba(255, 255, 255, 0.12);
+    }
+
+    .ctrl-btn.active {
+      color: var(--accent);
+      background: rgba(59, 130, 246, 0.16);
+    }
+
+    .time-readout {
+      font-family: var(--font-mono);
+      font-size: 0.8rem;
+      color: var(--text-secondary);
+      padding: 0 0.4rem;
+      white-space: nowrap;
+    }
+
+    .time-readout span {
+      color: var(--text-primary);
+    }
+
+    /* Volume Slider */
+    .volume-group {
+      display: flex;
+      align-items: center;
+      gap: 0.25rem;
+    }
+
+    .volume-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 72px;
+      height: 4px;
+      background: rgba(255, 255, 255, 0.25);
+      border-radius: 999px;
+      outline: none;
+      cursor: pointer;
+    }
+
+    .volume-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: #fff;
+      cursor: pointer;
+    }
+
+    /* Playback Speed Selector */
+    .speed-select {
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--text-primary);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-sm);
+      padding: 0.3rem 0.45rem;
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      cursor: pointer;
+      outline: none;
+    }
+
+    .speed-select option {
+      background: var(--bg-elevated);
+      color: var(--text-primary);
+    }
+
+    /* ==========================================================================
+       Metadata & Frame Capture Cards
+       ========================================================================== */
+    .metadata-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 0.85rem;
+    }
+
+    .meta-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      padding: 0.9rem 1.05rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.25rem;
+    }
+
+    .meta-label {
+      font-size: 0.74rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-muted);
+    }
+
+    .meta-value {
+      font-family: var(--font-mono);
+      font-size: 0.98rem;
+      font-weight: 500;
+      color: var(--text-primary);
+    }
+
+    /* Screenshot Preview Tray */
+    .snapshot-section {
+      display: none;
+      flex-direction: column;
+      gap: 0.75rem;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      padding: 1rem;
+    }
+
+    .snapshot-section.has-items {
+      display: flex;
+    }
+
+    .snapshot-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .snapshot-header h3 {
+      font-size: 0.9rem;
+      font-weight: 600;
+      color: var(--text-secondary);
+    }
+
+    .snapshot-strip {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+      gap: 0.75rem;
+    }
+
+    .snapshot-card {
+      position: relative;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-sm);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .snapshot-card img {
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      object-fit: cover;
+      display: block;
+    }
+
+    .snapshot-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0.4rem 0.6rem;
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      color: var(--text-secondary);
+    }
+
+    .snapshot-dl {
+      color: var(--accent);
+      text-decoration: none;
+      font-weight: 600;
+    }
+
+    .snapshot-dl:hover {
+      text-decoration: underline;
+    }
+
+    /* ==========================================================================
+       Toast Notification Banner (Replaces alert)
+       ========================================================================== */
+    .toast {
+      position: fixed;
+      bottom: 1.5rem;
+      right: 1.5rem;
+      background: var(--bg-elevated);
+      color: var(--text-primary);
+      border: 1px solid var(--border-strong);
+      border-left: 3px solid var(--accent);
+      padding: 0.75rem 1.1rem;
+      border-radius: var(--radius-sm);
+      font-size: 0.86rem;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5);
+      transform: translateY(120%);
+      opacity: 0;
+      transition: all 240ms cubic-bezier(0.22, 1, 0.36, 1);
+      z-index: 100;
+      max-width: 340px;
+    }
+
+    .toast.show {
+      transform: translateY(0);
+      opacity: 1;
+    }
+
+    .toast.error {
+      border-left-color: var(--danger);
+    }
+
+    /* Keyboard Shortcuts Hint */
+    .shortcuts-bar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 1rem;
+      font-size: 0.76rem;
+      color: var(--text-muted);
+      padding-top: 0.5rem;
+    }
+
+    .kbd {
+      font-family: var(--font-mono);
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: 4px;
+      padding: 0.1rem 0.35rem;
+      color: var(--text-secondary);
+    }
+
+    /* Responsive Adjustments */
+    @media (max-width: 640px) {
+      .volume-slider {
+        display: none;
+      }
+      .btn-label {
+        display: none;
+      }
+      .dropzone {
+        padding: 3rem 1rem;
+        min-height: 300px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-container">
+    <!-- Top Header -->
+    <header class="app-header">
+      <div class="brand">
+        <div class="brand-badge" aria-hidden="true">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="5 3 19 12 5 21 5 3"></polygon>
+          </svg>
+        </div>
+        <div>
+          <h1 class="brand-title">StudioDrop</h1>
+          <p class="brand-subtitle">Instant Local Video Inspection & Playback</p>
+        </div>
+      </div>
+
+      <div class="privacy-pill" title="Files are processed via local Object URLs and never leave your computer">
+        <span class="privacy-dot"></span>
+        <span>100% Local — Zero Server Upload</span>
+      </div>
+    </header>
+
+    <!-- Hidden File Input -->
+    <input type="file" id="fileInput" accept="video/*" hidden />
+
+    <!-- Initial Upload Dropzone -->
+    <section id="dropzone" class="dropzone" tabindex="0" role="button" aria-label="Upload or drop a video file">
+      <div class="dropzone-icon">
+        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+          <polyline points="17 8 12 3 7 8"></polyline>
+          <line x1="12" y1="3" x2="12" y2="15"></line>
+        </svg>
+      </div>
+      <h2>Drop your video file here</h2>
+      <p>Drag and drop a local video onto this stage, or browse your device for instant hardware-accelerated playback.</p>
+      <button type="button" class="btn-primary" id="browseBtn">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path>
+        </svg>
+        Select Video File
+      </button>
+      <div class="format-tags">
+        <span class="format-tag">MP4</span>
+        <span class="format-tag">WEBM</span>
+        <span class="format-tag">MOV</span>
+        <span class="format-tag">OGG</span>
+        <span class="format-tag">MKV</span>
+      </div>
+    </section>
+
+    <!-- Active Video Workspace -->
+    <main id="workspace" class="workspace">
+      <!-- Top File Bar -->
+      <div class="file-toolbar">
+        <div class="file-title-group">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#3b82f6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="2" y="2" width="20" height="20" rx="2.18" ry="2.18"></rect>
+            <line x1="7" y1="2" x2="7" y2="22"></line>
+            <line x1="17" y1="2" x2="17" y2="22"></line>
+            <line x1="2" y1="12" x2="22" y2="12"></line>
+          </svg>
+          <span id="fileNameDisplay" class="file-name">video.mp4</span>
+        </div>
+
+        <div class="toolbar-actions">
+          <button type="button" class="btn-secondary" id="swapBtn" title="Choose a different video">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="16 3 21 3 21 8"></polyline>
+              <line x1="4" y1="20" x2="21" y2="3"></line>
+              <polyline points="21 16 21 21 16 21"></polyline>
+              <line x1="15" y1="15" x2="21" y2="21"></line>
+              <line x1="4" y1="4" x2="9" y2="9"></line>
+            </svg>
+            <span>Swap Video</span>
+          </button>
+          <button type="button" class="btn-secondary btn-danger" id="clearBtn" title="Unload current video">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="18" y1="6" x2="6" y2="18"></line>
+              <line x1="6" y1="6" x2="18" y2="18"></line>
+            </svg>
+            <span>Clear</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Custom Video Player Stage -->
+      <div class="player-stage" id="playerStage">
+        <video id="videoPlayer" class="video-element" playsinline preload="metadata"></video>
+
+        <!-- Visual Feedback Pulse on Click -->
+        <div id="centerIndicator" class="center-indicator" aria-hidden="true"></div>
+
+        <!-- Custom Overlay Controls -->
+        <div class="controls-overlay" id="controlsOverlay">
+          <!-- Timeline Scrubber -->
+          <div class="scrubber-container" id="scrubber">
+            <div class="hover-time-tooltip" id="hoverTooltip">00:00</div>
+            <div class="scrubber-track">
+              <div class="scrubber-fill" id="scrubberFill"></div>
+            </div>
+            <div class="scrubber-thumb" id="scrubberThumb"></div>
+          </div>
+
+          <!-- Buttons Row -->
+          <div class="controls-row">
+            <div class="controls-left">
+              <!-- Play/Pause -->
+              <button type="button" class="ctrl-btn" id="playPauseBtn" aria-label="Play or Pause">
+                <svg id="iconPlay" width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
+                  <polygon points="5 3 19 12 5 21 5 3"></polygon>
+                </svg>
+                <svg id="iconPause" width="18" height="18" viewBox="0 0 24 24" fill="currentColor" style="display:none;">
+                  <rect x="6" y="4" width="4" height="16"></rect>
+                  <rect x="14" y="4" width="4" height="16"></rect>
+                </svg>
+              </button>
+
+              <!-- Skip Back / Forward 5s -->
+              <button type="button" class="ctrl-btn" id="skipBackBtn" title="Rewind 5s (Left Arrow)" aria-label="Rewind 5 seconds">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <polygon points="11 19 2 12 11 5 11 19"></polygon>
+                  <polygon points="22 19 13 12 22 5 22 19"></polygon>
+                </svg>
+              </button>
+              <button type="button" class="ctrl-btn" id="skipFwdBtn" title="Forward 5s (Right Arrow)" aria-label="Forward 5 seconds">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <polygon points="13 19 22 12 13 5 13 19"></polygon>
+                  <polygon points="2 19 11 12 2 5 2 19"></polygon>
+                </svg>
+              </button>
+
+              <!-- Volume -->
+              <div class="volume-group">
+                <button type="button" class="ctrl-btn" id="muteBtn" title="Mute / Unmute (M)" aria-label="Mute or Unmute">
+                  <svg id="iconVolHigh" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+                    <path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+                  </svg>
+                  <svg id="iconVolMute" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:none;">
+                    <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+                    <line x1="23" y1="9" x2="17" y2="15"></line>
+                    <line x1="17" y1="9" x2="23" y2="15"></line>
+                  </svg>
+                </button>
+                <input type="range" id="volumeSlider" class="volume-slider" min="0" max="1" step="0.02" value="1" aria-label="Volume" />
+              </div>
+
+              <!-- Time Readout -->
+              <div class="time-readout">
+                <span id="currentTimeDisplay">00:00</span> / <span id="durationDisplay">00:00</span>
+              </div>
+            </div>
+
+            <div class="controls-right">
+              <!-- Playback Speed -->
+              <select id="speedSelect" class="speed-select" title="Playback Speed" aria-label="Playback Speed">
+                <option value="0.25">0.25x</option>
+                <option value="0.5">0.5x</option>
+                <option value="0.75">0.75x</option>
+                <option value="1" selected>1.0x</option>
+                <option value="1.25">1.25x</option>
+                <option value="1.5">1.5x</option>
+                <option value="2">2.0x</option>
+              </select>
+
+              <!-- Loop Toggle -->
+              <button type="button" class="ctrl-btn" id="loopBtn" title="Toggle Loop (L)" aria-label="Toggle Loop">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <polyline points="17 1 21 5 17 9"></polyline>
+                  <path d="M3 11V9a4 4 0 0 1 4-4h14"></path>
+                  <polyline points="7 23 3 19 7 15"></polyline>
+                  <path d="M21 13v2a4 4 0 0 1-4 4H3"></path>
+                </svg>
+                <span class="btn-label">Loop</span>
+              </button>
+
+              <!-- Screenshot Capture -->
+              <button type="button" class="ctrl-btn" id="screenshotBtn" title="Capture Current Frame (S)" aria-label="Capture Frame">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path>
+                  <circle cx="12" cy="13" r="4"></circle>
+                </svg>
+                <span class="btn-label">Snap</span>
+              </button>
+
+              <!-- Fullscreen -->
+              <button type="button" class="ctrl-btn" id="fullscreenBtn" title="Fullscreen (F)" aria-label="Toggle Fullscreen">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"></path>
+                </svg>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Video Metadata Panel -->
+      <section class="metadata-grid" aria-label="Video Metadata">
+        <div class="meta-card">
+          <span class="meta-label">Resolution</span>
+          <span class="meta-value" id="metaResolution">—</span>
+        </div>
+        <div class="meta-card">
+          <span class="meta-label">Duration</span>
+          <span class="meta-value" id="metaDuration">—</span>
+        </div>
+        <div class="meta-card">
+          <span class="meta-label">File Size</span>
+          <span class="meta-value" id="metaSize">—</span>
+        </div>
+        <div class="meta-card">
+          <span class="meta-label">Format / MIME</span>
+          <span class="meta-value" id="metaFormat">—</span>
+        </div>
+      </section>
+
+      <!-- Captured Screenshots Gallery -->
+      <section class="snapshot-section" id="snapshotSection">
+        <div class="snapshot-header">
+          <h3>Captured Frames</h3>
+          <button type="button" class="btn-secondary" id="clearSnapsBtn" style="padding: 0.3rem 0.65rem; font-size: 0.76rem;">Clear All</button>
+        </div>
+        <div class="snapshot-strip" id="snapshotStrip"></div>
+      </section>
+
+      <!-- Keyboard Shortcuts Legend -->
+      <div class="shortcuts-bar">
+        <span><span class="kbd">Space</span> Play/Pause</span>
+        <span><span class="kbd">←</span> / <span class="kbd">→</span> Seek ±5s</span>
+        <span><span class="kbd">M</span> Mute</span>
+        <span><span class="kbd">L</span> Loop</span>
+        <span><span class="kbd">S</span> Capture Frame</span>
+        <span><span class="kbd">F</span> Fullscreen</span>
+      </div>
+    </main>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // ========================================================================
+      // DOM References
+      // ========================================================================
+      const fileInput = document.getElementById('fileInput');
+      const dropzone = document.getElementById('dropzone');
+      const browseBtn = document.getElementById('browseBtn');
+      const workspace = document.getElementById('workspace');
+      const fileNameDisplay = document.getElementById('fileNameDisplay');
+      const swapBtn = document.getElementById('swapBtn');
+      const clearBtn = document.getElementById('clearBtn');
+
+      const playerStage = document.getElementById('playerStage');
+      const video = document.getElementById('videoPlayer');
+      const centerIndicator = document.getElementById('centerIndicator');
+      const controlsOverlay = document.getElementById('controlsOverlay');
+
+      const scrubber = document.getElementById('scrubber');
+      const scrubberFill = document.getElementById('scrubberFill');
+      const scrubberThumb = document.getElementById('scrubberThumb');
+      const hoverTooltip = document.getElementById('hoverTooltip');
+
+      const playPauseBtn = document.getElementById('playPauseBtn');
+      const iconPlay = document.getElementById('iconPlay');
+      const iconPause = document.getElementById('iconPause');
+      const skipBackBtn = document.getElementById('skipBackBtn');
+      const skipFwdBtn = document.getElementById('skipFwdBtn');
+
+      const muteBtn = document.getElementById('muteBtn');
+      const iconVolHigh = document.getElementById('iconVolHigh');
+      const iconVolMute = document.getElementById('iconVolMute');
+      const volumeSlider = document.getElementById('volumeSlider');
+
+      const currentTimeDisplay = document.getElementById('currentTimeDisplay');
+      const durationDisplay = document.getElementById('durationDisplay');
+      const speedSelect = document.getElementById('speedSelect');
+      const loopBtn = document.getElementById('loopBtn');
+      const screenshotBtn = document.getElementById('screenshotBtn');
+      const fullscreenBtn = document.getElementById('fullscreenBtn');
+
+      const metaResolution = document.getElementById('metaResolution');
+      const metaDuration = document.getElementById('metaDuration');
+      const metaSize = document.getElementById('metaSize');
+      const metaFormat = document.getElementById('metaFormat');
+
+      const snapshotSection = document.getElementById('snapshotSection');
+      const snapshotStrip = document.getElementById('snapshotStrip');
+      const clearSnapsBtn = document.getElementById('clearSnapsBtn');
+      const toastEl = document.getElementById('toast');
+
+      // ========================================================================
+      // Application State
+      // ========================================================================
+      let currentObjectURL = null;
+      let isScrubbing = false;
+      let hideControlsTimeout = null;
+      let toastTimeout = null;
+
+      // ========================================================================
+      // Utility Helpers
+      // ========================================================================
+      function showToast(message, isError = false) {
+        toastEl.textContent = message;
+        toastEl.classList.toggle('error', isError);
+        toastEl.classList.add('show');
+        clearTimeout(toastTimeout);
+        toastTimeout = setTimeout(() => {
+          toastEl.classList.remove('show');
+        }, 3000);
+      }
+
+      function formatTime(seconds) {
+        if (!Number.isFinite(seconds) || seconds < 0) return '00:00';
+        const hrs = Math.floor(seconds / 3600);
+        const mins = Math.floor((seconds % 3600) / 60);
+        const secs = Math.floor(seconds % 60);
+        const pad = (n) => String(n).padStart(2, '0');
+        return hrs > 0 ? `${hrs}:${pad(mins)}:${pad(secs)}` : `${pad(mins)}:${pad(secs)}`;
+      }
+
+      function formatFileSize(bytes) {
+        if (!bytes) return '0 B';
+        const units = ['B', 'KB', 'MB', 'GB', 'TB'];
+        const i = Math.floor(Math.log(bytes) / Math.log(1024));
+        return `${(bytes / Math.pow(1024, i)).toFixed(i === 0 ? 0 : 2)} ${units[i]}`;
+      }
+
+      function flashCenterIcon(isPlaying) {
+        centerIndicator.innerHTML = isPlaying
+          ? '<svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>'
+          : '<svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16"></rect><rect x="14" y="4" width="4" height="16"></rect></svg>';
+        centerIndicator.classList.add('show');
+        setTimeout(() => centerIndicator.classList.remove('show'), 360);
+      }
+
+      // ========================================================================
+      // File Loading & Cleanup
+      // ========================================================================
+      function handleFile(file) {
+        if (!file) return;
+
+        // Validate video MIME type or common video extensions
+        const isVideoMime = file.type && file.type.startsWith('video/');
+        const isVideoExt = /\.(mp4|webm|ogg|mov|mkv|avi|m4v)$/i.test(file.name);
+
+        if (!isVideoMime && !isVideoExt) {
+          showToast('Unsupported file type. Please select a valid video file.', true);
+          return;
+        }
+
+        // Revoke previous object URL to prevent memory leaks
+        if (currentObjectURL) {
+          URL.revokeObjectURL(currentObjectURL);
+        }
+
+        currentObjectURL = URL.createObjectURL(file);
+        video.src = currentObjectURL;
+        video.playbackRate = parseFloat(speedSelect.value) || 1;
+
+        // Populate immediate file metadata
+        fileNameDisplay.textContent = file.name;
+        metaSize.textContent = formatFileSize(file.size);
+        const ext = file.name.includes('.') ? file.name.split('.').pop().toUpperCase() : 'VIDEO';
+        metaFormat.textContent = file.type ? `${ext} (${file.type.split('/')[1]})` : ext;
+        metaResolution.textContent = 'Loading...';
+        metaDuration.textContent = 'Loading...';
+
+        // Switch view from Dropzone to Workspace
+        dropzone.style.display = 'none';
+        workspace.classList.add('active');
+
+        video.play().catch(() => {
+          // Autoplay might be restricted in rare contexts; UI stays ready to play
+          updatePlayPauseUI();
+        });
+      }
+
+      function clearVideo() {
+        video.pause();
+        video.removeAttribute('src');
+        video.load();
+
+        if (currentObjectURL) {
+          URL.revokeObjectURL(currentObjectURL);
+          currentObjectURL = null;
+        }
+
+        fileInput.value = '';
+        scrubberFill.style.width = '0%';
+        scrubberThumb.style.left = '0%';
+        currentTimeDisplay.textContent = '00:00';
+        durationDisplay.textContent = '00:00';
+
+        workspace.classList.remove('active');
+        dropzone.style.display = 'flex';
+      }
+
+      // ========================================================================
+      // Drag-and-Drop & File Input Listeners
+      // ========================================================================
+      browseBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        fileInput.click();
+      });
+
+      dropzone.addEventListener('click', () => fileInput.click());
+      dropzone.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          fileInput.click();
+        }
+      });
+
+      swapBtn.addEventListener('click', () => fileInput.click());
+      clearBtn.addEventListener('click', clearVideo);
+
+      fileInput.addEventListener('change', (e) => {
+        if (e.target.files && e.target.files[0]) {
+          handleFile(e.target.files[0]);
+        }
+      });
+
+      // Global drag-and-drop support (works on dropzone AND when swapping over active player)
+      ['dragenter', 'dragover'].forEach((eventName) => {
+        window.addEventListener(eventName, (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          dropzone.classList.add('drag-active');
+        });
+      });
+
+      ['dragleave', 'drop'].forEach((eventName) => {
+        window.addEventListener(eventName, (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          if (eventName === 'drop' || e.target === document.documentElement) {
+            dropzone.classList.remove('drag-active');
+          }
+        });
+      });
+
+      window.addEventListener('drop', (e) => {
+        const files = e.dataTransfer && e.dataTransfer.files;
+        if (files && files.length > 0) {
+          handleFile(files[0]);
+        }
+      });
+
+      // ========================================================================
+      // Video Player Events & Metadata Extraction
+      // ========================================================================
+      video.addEventListener('loadedmetadata', () => {
+        const width = video.videoWidth;
+        const height = video.videoHeight;
+        metaResolution.textContent = width && height ? `${width} × ${height}` : 'Audio / Unknown';
+
+        const formattedDur = formatTime(video.duration);
+        metaDuration.textContent = formattedDur;
+        durationDisplay.textContent = formattedDur;
+      });
+
+      video.addEventListener('error', () => {
+        showToast('Browser could not decode this video format.', true);
+      });
+
+      function updatePlayPauseUI() {
+        const paused = video.paused;
+        iconPlay.style.display = paused ? 'block' : 'none';
+        iconPause.style.display = paused ? 'none' : 'block';
+      }
+
+      function togglePlayPause() {
+        if (!video.src) return;
+        if (video.paused) {
+          video.play();
+          flashCenterIcon(true);
+        } else {
+          video.pause();
+          flashCenterIcon(false);
+        }
+      }
+
+      video.addEventListener('play', updatePlayPauseUI);
+      video.addEventListener('pause', updatePlayPauseUI);
+      video.addEventListener('click', togglePlayPause);
+      playPauseBtn.addEventListener('click', togglePlayPause);
+
+      // Time & Scrubber Updates
+      video.addEventListener('timeupdate', () => {
+        if (isScrubbing || !video.duration) return;
+        const pct = (video.currentTime / video.duration) * 100;
+        scrubberFill.style.width = `${pct}%`;
+        scrubberThumb.style.left = `${pct}%`;
+        currentTimeDisplay.textContent = formatTime(video.currentTime);
+      });
+
+      // Scrubber Drag & Hover Interaction
+      function seekFromClientX(clientX) {
+        if (!video.duration) return;
+        const rect = scrubber.getBoundingClientRect();
+        const ratio = Math.min(Math.max(0, (clientX - rect.left) / rect.width), 1);
+        const targetTime = ratio * video.duration;
+        video.currentTime = targetTime;
+        scrubberFill.style.width = `${ratio * 100}%`;
+        scrubberThumb.style.left = `${ratio * 100}%`;
+        currentTimeDisplay.textContent = formatTime(targetTime);
+      }
+
+      scrubber.addEventListener('mousemove', (e) => {
+        if (!video.duration) return;
+        const rect = scrubber.getBoundingClientRect();
+        const ratio = Math.min(Math.max(0, (e.clientX - rect.left) / rect.width), 1);
+        hoverTooltip.style.left = `${ratio * 100}%`;
+        hoverTooltip.textContent = formatTime(ratio * video.duration);
+        if (isScrubbing) seekFromClientX(e.clientX);
+      });
+
+      scrubber.addEventListener('mousedown', (e) => {
+        isScrubbing = true;
+        scrubber.classList.add('dragging');
+        seekFromClientX(e.clientX);
+      });
+
+      window.addEventListener('mousemove', (e) => {
+        if (isScrubbing) seekFromClientX(e.clientX);
+      });
+
+      window.addEventListener('mouseup', () => {
+        if (isScrubbing) {
+          isScrubbing = false;
+          scrubber.classList.remove('dragging');
+        }
+      });
+
+      // Touch support for scrubber
+      scrubber.addEventListener('touchstart', (e) => {
+        isScrubbing = true;
+        scrubber.classList.add('dragging');
+        if (e.touches[0]) seekFromClientX(e.touches[0].clientX);
+      }, { passive: true });
+
+      scrubber.addEventListener('touchmove', (e) => {
+        if (isScrubbing && e.touches[0]) seekFromClientX(e.touches[0].clientX);
+      }, { passive: true });
+
+      scrubber.addEventListener('touchend', () => {
+        isScrubbing = false;
+        scrubber.classList.remove('dragging');
+      });
+
+      // Skip Buttons
+      skipBackBtn.addEventListener('click', () => {
+        video.currentTime = Math.max(0, video.currentTime - 5);
+      });
+
+      skipFwdBtn.addEventListener('click', () => {
+        video.currentTime = Math.min(video.duration || 0, video.currentTime + 5);
+      });
+
+      // Volume & Mute
+      function updateVolumeUI() {
+        const muted = video.muted || video.volume === 0;
+        iconVolHigh.style.display = muted ? 'none' : 'block';
+        iconVolMute.style.display = muted ? 'block' : 'none';
+        volumeSlider.value = video.muted ? 0 : video.volume;
+      }
+
+      muteBtn.addEventListener('click', () => {
+        video.muted = !video.muted;
+        if (!video.muted && video.volume === 0) video.volume = 0.5;
+        updateVolumeUI();
+      });
+
+      volumeSlider.addEventListener('input', (e) => {
+        const val = parseFloat(e.target.value);
+        video.volume = val;
+        video.muted = val === 0;
+        updateVolumeUI();
+      });
+
+      // Playback Speed
+      speedSelect.addEventListener('change', (e) => {
+        video.playbackRate = parseFloat(e.target.value);
+        showToast(`Playback speed: ${e.target.value}x`);
+      });
+
+      // Loop Toggle
+      function toggleLoop() {
+        video.loop = !video.loop;
+        loopBtn.classList.toggle('active', video.loop);
+        showToast(video.loop ? 'Loop enabled' : 'Loop disabled');
+      }
+      loopBtn.addEventListener('click', toggleLoop);
+
+      // Screenshot / Frame Capture
+      function captureScreenshot() {
+        if (!video.videoWidth || !video.videoHeight) {
+          showToast('Video frame not ready to capture.', true);
+          return;
+        }
+
+        const canvas = document.createElement('canvas');
+        canvas.width = video.videoWidth;
+        canvas.height = video.videoHeight;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+
+        const dataUrl = canvas.toDataURL('image/png');
+        const timestamp = formatTime(video.currentTime);
+        const safeTimestamp = timestamp.replace(/:/g, '-');
+        const baseName = (fileNameDisplay.textContent || 'frame').replace(/\.[^/.]+$/, '');
+        const downloadName = `${baseName}_${safeTimestamp}.png`;
+
+        // Build snapshot card
+        const card = document.createElement('div');
+        card.className = 'snapshot-card';
+        card.innerHTML = `
+          <img src="${dataUrl}" alt="Captured frame at ${timestamp}" />
+          <div class="snapshot-footer">
+            <span>${timestamp}</span>
+            <a href="${dataUrl}" download="${downloadName}" class="snapshot-dl">Download PNG</a>
+          </div>
+        `;
+
+        snapshotStrip.prepend(card);
+        snapshotSection.classList.add('has-items');
+        showToast(`Captured frame at ${timestamp}`);
+      }
+
+      screenshotBtn.addEventListener('click', captureScreenshot);
+
+      clearSnapsBtn.addEventListener('click', () => {
+        snapshotStrip.innerHTML = '';
+        snapshotSection.classList.remove('has-items');
+      });
+
+      // Fullscreen Toggle
+      function toggleFullscreen() {
+        if (!document.fullscreenElement) {
+          playerStage.requestFullscreen().catch(() => {
+            showToast('Fullscreen mode unavailable.', true);
+          });
+        } else {
+          document.exitFullscreen();
+        }
+      }
+      fullscreenBtn.addEventListener('click', toggleFullscreen);
+
+      // Auto-hide Controls on Idle Mouse inside Player
+      function revealControls() {
+        playerStage.classList.remove('controls-hidden');
+        clearTimeout(hideControlsTimeout);
+        if (!video.paused) {
+          hideControlsTimeout = setTimeout(() => {
+            if (!video.paused && !isScrubbing) {
+              playerStage.classList.add('controls-hidden');
+            }
+          }, 2600);
+        }
+      }
+
+      playerStage.addEventListener('mousemove', revealControls);
+      playerStage.addEventListener('mouseleave', () => {
+        if (!video.paused && !isScrubbing) {
+          playerStage.classList.add('controls-hidden');
+        }
+      });
+      video.addEventListener('pause', () => playerStage.classList.remove('controls-hidden'));
+
+      // ========================================================================
+      // Keyboard Shortcuts
+      // ========================================================================
+      window.addEventListener('keydown', (e) => {
+        if (!workspace.classList.contains('active')) return;
+        if (['INPUT', 'SELECT', 'TEXTAREA'].includes(document.activeElement.tagName)) return;
+
+        switch (e.key.toLowerCase()) {
+          case ' ':
+          case 'k':
+            e.preventDefault();
+            togglePlayPause();
+            revealControls();
+            break;
+          case 'arrowleft':
+            e.preventDefault();
+            video.currentTime = Math.max(0, video.currentTime - 5);
+            revealControls();
+            break;
+          case 'arrowright':
+            e.preventDefault();
+            video.currentTime = Math.min(video.duration || 0, video.currentTime + 5);
+            revealControls();
+            break;
+          case 'm':
+            muteBtn.click();
+            revealControls();
+            break;
+          case 'l':
+            toggleLoop();
+            break;
+          case 's':
+            captureScreenshot();
+            break;
+          case 'f':
+            toggleFullscreen();
+            break;
+        }
+      });
+    })();
+  </script>
+</body>
+</html>
